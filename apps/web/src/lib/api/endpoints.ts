@@ -1,6 +1,6 @@
 import { apiClient } from './client';
 import type {
-  User, Topic, Post, Comment, Notification, AuthTokens,
+  User, Topic, Post, Comment, Notification, AuthTokens, Conversation, Message,
 } from '../../types';
 
 const v1 = '/v1';
@@ -33,6 +33,12 @@ export const usersApi = {
 
   updateProfile: (data: { bio?: string; avatarUrl?: string }) =>
     apiClient.patch<User>(`${v1}/users/profile`, data).then((r) => r.data),
+
+  getFollowers: (username: string) =>
+    apiClient.get<User[]>(`${v1}/users/${username}/followers`).then((r) => r.data),
+
+  getFollowing: (username: string) =>
+    apiClient.get<User[]>(`${v1}/users/${username}/following`).then((r) => r.data),
 };
 
 // ─── Topics ───────────────────────────────────────────────────────────────────
@@ -64,6 +70,7 @@ export const postsApi = {
     content?: string;
     audioUrl?: string;
     audioDuration?: number;
+    imageUrls?: string[];
     type: string;
     hashtags?: string[];
     redditPostId?: string;
@@ -92,6 +99,9 @@ export const postsApi = {
 
   repost: (postId: string) =>
     apiClient.post<Post>(`${v1}/posts/${postId}/repost`).then((r) => r.data),
+
+  quoteRepost: (postId: string, data: { content: string; topicId?: string; imageUrls?: string[] }) =>
+    apiClient.post<Post>(`${v1}/posts/${postId}/quote-repost`, data).then((r) => r.data),
 
   undoRepost: (postId: string) =>
     apiClient.delete(`${v1}/posts/${postId}/repost`).then((r) => r.data),
@@ -163,9 +173,33 @@ export const notificationsApi = {
     apiClient.patch(`${v1}/notifications/mark-seen`).then((r) => r.data),
 };
 
+// ─── Messages / DM ────────────────────────────────────────────────────────────
+export const messagesApi = {
+  listConversations: () =>
+    apiClient.get<Conversation[]>(`${v1}/messages/conversations`).then((r) => r.data),
+
+  getOrCreate: (userId: string) =>
+    apiClient.post<Conversation>(`${v1}/messages/conversations/${userId}`).then((r) => r.data),
+
+  getMessages: (conversationId: string, params?: { limit?: number; before?: string }) =>
+    apiClient.get<Message[]>(`${v1}/messages/conversations/${conversationId}/messages`, { params }).then((r) => r.data),
+
+  send: (conversationId: string, content: string) =>
+    apiClient.post<Message>(`${v1}/messages/conversations/${conversationId}/messages`, { content }).then((r) => r.data),
+
+  markSeen: (conversationId: string) =>
+    apiClient.post(`${v1}/messages/conversations/${conversationId}/seen`).then((r) => r.data),
+};
+
+// ─── Reports ──────────────────────────────────────────────────────────────────
+export const reportsApi = {
+  report: (postId: string, reason?: string) =>
+    apiClient.post(`${v1}/posts/${postId}/report`, { reason }).then((r) => r.data),
+};
+
 // ─── Media ────────────────────────────────────────────────────────────────────
 export const mediaApi = {
-  getUploadUrl: (contentType: string, folder: 'audio' | 'avatars') =>
+  getUploadUrl: (contentType: string, folder: 'audio' | 'avatars' | 'images') =>
     apiClient
       .post<{ uploadUrl: string; fileUrl: string; key: string }>(`${v1}/media/presign`, {
         contentType,

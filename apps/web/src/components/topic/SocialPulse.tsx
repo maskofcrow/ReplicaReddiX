@@ -2,14 +2,13 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
-import { MessageSquarePlus, ExternalLink, Loader2 } from 'lucide-react';
+import { ExternalLink, Loader2, MessageSquarePlus } from 'lucide-react';
 import { apiClient } from '../../lib/api/client';
 import { topicsApi, postsApi } from '../../lib/api/endpoints';
 import { useAuthStore } from '../../store/slices/auth.store';
-import { Post, PostType } from '../../types';
-import { CreatePostModal } from '../post/CreatePostModal';
+import { Post } from '../../types';
+import { QuoteRepostModal } from '../post/QuoteRepostModal';
 
 interface RedditPost {
   id: string;
@@ -24,26 +23,17 @@ interface RedditPost {
   redditUrl: string;
 }
 
-interface ModalState {
-  redditPost: RedditPost;
-  prefillTitle: string;
-  prefillContent: string;
-  topicId?: string;
-  topicName?: string;
-}
-
 interface Props {
   topicName: string;
   topicId?: string;
 }
 
 export function SocialPulse({ topicName, topicId }: Props) {
-  const router = useRouter();
   const { isAuthenticated } = useAuthStore();
   const [loadingId, setLoadingId] = useState<string | null>(null);
-  const [modalState, setModalState] = useState<ModalState | null>(null);
+  const [quoteTarget, setQuoteTarget] = useState<Post | null>(null);
 
-  // topicId prop verilmemişse topicName'e göre çözümle
+  // Resolve topicId if not provided
   const { data: resolvedTopics } = useQuery({
     queryKey: ['topics', 'search', topicName],
     queryFn: () => topicsApi.list({ search: topicName, limit: 1 }),
@@ -51,56 +41,50 @@ export function SocialPulse({ topicName, topicId }: Props) {
     staleTime: 60_000,
   });
   const effectiveTopicId = topicId ?? resolvedTopics?.[0]?.id;
-  const effectiveTopicName = resolvedTopics?.[0]?.name ?? topicName;
 
   const { data: posts, isLoading } = useQuery({
     queryKey: ['reddit', topicName],
     queryFn: () =>
       apiClient
-        .get<RedditPost[]>('/v1/social/reddit/search', {
-          params: { q: topicName, limit: 8 },
-        })
+        .get<RedditPost[]>('/v1/social/reddit/search', { params: { q: topicName, limit: 8 } })
         .then((r) => r.data),
     staleTime: 600_000,
     enabled: !!topicName,
   });
-
-  const buildContent = (rp: RedditPost) => {
-    const attribution = `\n\n🔗 Reddit kaynak: ${rp.redditUrl}\nOrijinal yazar: u/${rp.author} (${rp.subreddit})`;
-    return (rp.selftext ? rp.selftext.slice(0, 800) : '') + attribution;
-  };
 
   const handleDiscuss = async (redditPost: RedditPost) => {
     if (!isAuthenticated) return;
     setLoadingId(redditPost.id);
 
     try {
-      // effectiveTopicId henüz resolve olmamış olabilir → direkt sorgula
       let resolvedTopicId = effectiveTopicId;
       if (!resolvedTopicId) {
         const found = await topicsApi.list({ search: topicName, limit: 1 });
         resolvedTopicId = found?.[0]?.id;
       }
-
-      // Hala topic yok → otomatik oluştur
       if (!resolvedTopicId) {
         const created = await topicsApi.create({ name: topicName });
         resolvedTopicId = created.id;
       }
 
-      let post: Post;
+      // Get or create the Podcas source post for this Reddit post
+      let podcasPost: Post;
       try {
-        post = await postsApi.getByRedditPostId(redditPost.id);
+        podcasPost = await postsApi.getByRedditPostId(redditPost.id);
       } catch {
-        post = await postsApi.create({
+        podcasPost = await postsApi.create({
           topicId: resolvedTopicId,
           title: redditPost.title,
-          content: buildContent(redditPost),
-          type: PostType.TEXT,
+          content: redditPost.selftext
+            ? redditPost.selftext.slice(0, 800) + `\n\n🔗 ${redditPost.redditUrl}\nu/${redditPost.author} (${redditPost.subreddit})`
+            : `🔗 ${redditPost.redditUrl}\nu/${redditPost.author} (${redditPost.subreddit})`,
+          type: 'text' as any,
           redditPostId: redditPost.id,
         });
       }
-      router.push(`/post/${post.id}`);
+
+      // Open QuoteRepostModal with the source post
+      setQuoteTarget(podcasPost);
     } finally {
       setLoadingId(null);
     }
@@ -130,7 +114,7 @@ export function SocialPulse({ topicName, topicId }: Props) {
         <div className="flex items-center gap-2 mb-3">
           <RedditIcon />
           <h3 className="font-semibold text-sm">Reddit is saying...</h3>
-          <span className="text-xs text-muted-foreground ml-auto">"{effectiveTopicName}"</span>
+          <span className="text-xs text-muted-foreground ml-auto">"{topicName}"</span>
         </div>
 
         <ul className="space-y-3">
@@ -170,8 +154,7 @@ export function SocialPulse({ topicName, topicId }: Props) {
                       >
                         {isLoadingThis
                           ? <Loader2 className="w-3 h-3 animate-spin" />
-                          : <MessageSquarePlus className="w-3 h-3" />
-                        }
+                          : <MessageSquarePlus className="w-3 h-3" />}
                         {isLoadingThis ? 'Açılıyor...' : 'Tartış'}
                       </button>
                     )}
@@ -187,16 +170,9 @@ export function SocialPulse({ topicName, topicId }: Props) {
         </p>
       </div>
 
-      {/* Fallback modal: topic DB'de yoksa kullanıcı seçer */}
-      {modalState && (
-        <CreatePostModal
-          open={true}
-          onClose={() => setModalState(null)}
-          defaultTopicId={modalState.topicId}
-          defaultTopicName={modalState.topicName}
-          prefillTitle={modalState.prefillTitle}
-          prefillContent={modalState.prefillContent}
-        />
+      {/* Quote-repost modal opens instead of navigating */}
+      {quoteTarget && (
+        <QuoteRepostModal post={quoteTarget} onClose={() => setQuoteTarget(null)} />
       )}
     </>
   );

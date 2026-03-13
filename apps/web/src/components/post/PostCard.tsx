@@ -1,12 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import { useState, useRef, useEffect } from 'react';
 import { formatDistanceToNow } from 'date-fns';
-import { Heart, MessageCircle, Mic, Repeat2, Eye } from 'lucide-react';
+import { Heart, MessageCircle, Mic, Repeat2, Eye, MoreHorizontal, Trash2, Flag, Mail, Quote } from 'lucide-react';
 import type { Post } from '../../types';
 import { AudioPlayer } from '../audio/AudioPlayer';
+import { DMPopup } from '../dm/DMPopup';
+import { QuoteRepostModal } from './QuoteRepostModal';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { likesApi, postsApi } from '../../lib/api/endpoints';
+import { likesApi, postsApi, reportsApi } from '../../lib/api/endpoints';
 import { useAuthStore } from '../../store/slices/auth.store';
 import { cn } from '../../lib/utils/cn';
 
@@ -15,8 +18,41 @@ interface PostCardProps {
 }
 
 export function PostCard({ post }: PostCardProps) {
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, user: currentUser } = useAuthStore();
   const queryClient = useQueryClient();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reportSent, setReportSent] = useState(false);
+  const [dmOpen, setDmOpen] = useState(false);
+  const [repostMenuOpen, setRepostMenuOpen] = useState(false);
+  const [quoteRepostOpen, setQuoteRepostOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const repostMenuRef = useRef<HTMLDivElement>(null);
+
+  // Close repost menu on outside click
+  useEffect(() => {
+    if (!repostMenuOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (repostMenuRef.current && !repostMenuRef.current.contains(e.target as Node)) {
+        setRepostMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [repostMenuOpen]);
+
+  // Close menu on outside click
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [menuOpen]);
 
   const { data: likeStatus } = useQuery({
     queryKey: ['like-status', post.id],
@@ -48,133 +84,358 @@ export function PostCard({ post }: PostCardProps) {
     },
   });
 
-  // If this is a repost, show original content
-  const displayPost = post.repostOf ?? post;
+  const deleteMutation = useMutation({
+    mutationFn: () => postsApi.delete(post.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['feed'] });
+      queryClient.invalidateQueries({ queryKey: ['user-posts'] });
+    },
+  });
+
+  const reportMutation = useMutation({
+    mutationFn: () => reportsApi.report(post.id, reportReason || undefined),
+    onSuccess: () => {
+      setReportSent(true);
+      setTimeout(() => {
+        setReportDialogOpen(false);
+        setReportSent(false);
+        setReportReason('');
+      }, 1500);
+    },
+  });
+
+  // Quote repost = repostOfId + own content; simple repost = repostOfId, no content
+  const isQuoteRepost = !!post.repostOfId && !!post.content;
+  const isSimpleRepost = !!post.repostOfId && !post.content;
+  const displayPost = isSimpleRepost ? (post.repostOf ?? post) : post;
+  const embeddedOriginal = isQuoteRepost ? post.repostOf : null;
+  const isOwn = currentUser?.id === post.userId;
 
   return (
-    <article className="rounded-xl border bg-card hover:shadow-sm transition-shadow overflow-hidden">
-      {/* Repost banner */}
-      {post.repostOfId && post.user && (
-        <div className="flex items-center gap-1.5 px-4 pt-3 pb-0 text-xs text-muted-foreground">
-          <Repeat2 className="w-3.5 h-3.5" />
-          <Link href={`/${post.user.username}`} className="hover:underline font-medium">
-            @{post.user.username}
-          </Link>
-          <span>repost etti</span>
-        </div>
-      )}
-
-      <div className="p-4">
-        {/* Header */}
-        <div className="flex items-center gap-3 mb-3">
-          <Link href={`/${displayPost.user?.username}`}>
-            <div className="w-9 h-9 rounded-full bg-primary/20 flex items-center justify-center text-sm font-bold">
-              {displayPost.user?.username?.[0]?.toUpperCase() ?? '?'}
-            </div>
-          </Link>
-          <div className="flex-1 min-w-0">
-            <Link
-              href={`/${displayPost.user?.username}`}
-              className="font-semibold text-sm hover:underline"
-            >
-              @{displayPost.user?.username}
+    <>
+      <article className="rounded-xl border bg-card hover:shadow-sm transition-shadow overflow-hidden">
+        {/* Simple repost banner */}
+        {isSimpleRepost && post.user && (
+          <div className="flex items-center gap-1.5 px-4 pt-3 pb-0 text-xs text-muted-foreground">
+            <Repeat2 className="w-3.5 h-3.5 text-green-500" />
+            <Link href={`/${post.user.username}`} className="hover:underline font-medium">
+              @{post.user.username}
             </Link>
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Link href={`/topics/${displayPost.topic?.slug}`} className="hover:underline">
-                {displayPost.topic?.name}
+            <span>repost etti</span>
+          </div>
+        )}
+
+        <div className="p-4">
+          {/* Header */}
+          <div className="flex items-center gap-3 mb-3">
+            <Link href={`/${displayPost.user?.username}`}>
+              <div className="w-9 h-9 rounded-full bg-primary/20 flex items-center justify-center text-sm font-bold">
+                {displayPost.user?.username?.[0]?.toUpperCase() ?? '?'}
+              </div>
+            </Link>
+            <div className="flex-1 min-w-0">
+              <Link
+                href={`/${displayPost.user?.username}`}
+                className="font-semibold text-sm hover:underline"
+              >
+                @{displayPost.user?.username}
               </Link>
-              <span>·</span>
-              <span>{formatDistanceToNow(new Date(displayPost.createdAt), { addSuffix: true })}</span>
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Link href={`/topics/${displayPost.topic?.slug}`} className="hover:underline">
+                  {displayPost.topic?.name}
+                </Link>
+                <span>·</span>
+                <span>{formatDistanceToNow(new Date(displayPost.createdAt), { addSuffix: true })}</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {displayPost.redditPostId && (
+                <span className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-orange-500/10 text-orange-500">
+                  <RedditMiniIcon />
+                  Reddit'ten
+                </span>
+              )}
+              {displayPost.audioUrl && <Mic className="w-4 h-4 text-primary" />}
+
+              {/* Three-dot menu */}
+              {isAuthenticated && (
+                <div className="relative" ref={menuRef}>
+                  <button
+                    onClick={() => setMenuOpen((v) => !v)}
+                    className="p-1 rounded-full hover:bg-muted transition-colors text-muted-foreground"
+                  >
+                    <MoreHorizontal className="w-4 h-4" />
+                  </button>
+                  {menuOpen && (
+                    <div className="absolute right-0 top-7 z-50 w-40 rounded-xl border bg-card shadow-lg overflow-hidden text-sm">
+                      {isOwn && (
+                        <button
+                          onClick={() => {
+                            setMenuOpen(false);
+                            if (confirm('Bu postu silmek istiyor musun?')) {
+                              deleteMutation.mutate();
+                            }
+                          }}
+                          className="flex items-center gap-2 w-full px-4 py-2.5 hover:bg-red-500/10 text-red-500 transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Sil
+                        </button>
+                      )}
+                      {!isOwn && displayPost.user && (
+                        <button
+                          onClick={() => {
+                            setMenuOpen(false);
+                            setDmOpen(true);
+                          }}
+                          className="flex items-center gap-2 w-full px-4 py-2.5 hover:bg-muted transition-colors text-foreground"
+                        >
+                          <Mail className="w-4 h-4" />
+                          DM Gönder
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setReportDialogOpen(true);
+                        }}
+                        className="flex items-center gap-2 w-full px-4 py-2.5 hover:bg-muted transition-colors text-foreground"
+                      >
+                        <Flag className="w-4 h-4" />
+                        Raporla
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {displayPost.redditPostId && (
-              <span className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-orange-500/10 text-orange-500">
-                <RedditMiniIcon />
-                Reddit'ten
-              </span>
-            )}
-            {displayPost.audioUrl && <Mic className="w-4 h-4 text-primary" />}
-          </div>
-        </div>
 
-        {/* Content */}
-        {displayPost.title && <h3 className="font-semibold mb-1">{displayPost.title}</h3>}
-        {displayPost.content && (
-          <p className="text-sm text-foreground/80 leading-relaxed mb-3 whitespace-pre-line line-clamp-4">
-            {displayPost.content}
-          </p>
-        )}
+          {/* Content */}
+          {displayPost.title && <h3 className="font-semibold mb-1">{displayPost.title}</h3>}
+          {displayPost.content && (
+            <p className="text-sm text-foreground/80 leading-relaxed mb-3 whitespace-pre-line line-clamp-4">
+              {displayPost.content}
+            </p>
+          )}
 
-        {/* Audio */}
-        {displayPost.audioUrl && (
-          <div className="mb-3">
-            <AudioPlayer src={displayPost.audioUrl} duration={displayPost.audioDuration} />
-          </div>
-        )}
+          {/* Audio */}
+          {displayPost.audioUrl && (
+            <div className="mb-3">
+              <AudioPlayer src={displayPost.audioUrl} duration={displayPost.audioDuration} />
+            </div>
+          )}
 
-        {/* Hashtags */}
-        {displayPost.hashtags && displayPost.hashtags.length > 0 && (
-          <div className="flex flex-wrap gap-1 mb-3">
-            {displayPost.hashtags.map((tag) => (
-              <Link
-                key={tag.id}
-                href={`/hashtag/${tag.name}`}
-                className="text-xs text-primary hover:underline"
-              >
-                #{tag.name}
-              </Link>
-            ))}
-          </div>
-        )}
+          {/* Images */}
+          {displayPost.imageUrls && displayPost.imageUrls.length > 0 && (
+            <div className={`grid gap-1 mb-3 rounded-xl overflow-hidden ${
+              displayPost.imageUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
+            }`}>
+              {displayPost.imageUrls.map((url, i) => (
+                <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="block">
+                  <img
+                    src={url}
+                    alt=""
+                    className="w-full h-auto object-contain hover:opacity-95 transition-opacity rounded-xl"
+                    style={{ maxHeight: '480px' }}
+                  />
+                </a>
+              ))}
+            </div>
+          )}
 
-        {/* Actions */}
-        <div className="flex items-center gap-4 pt-2 border-t">
-          {/* Like */}
-          <button
-            onClick={() => isAuthenticated && likeMutation.mutate()}
-            className={cn(
-              'flex items-center gap-1.5 text-sm transition-colors',
-              likeStatus?.liked ? 'text-red-500' : 'text-muted-foreground hover:text-red-500',
-              !isAuthenticated && 'cursor-default',
-            )}
-          >
-            <Heart className={cn('w-4 h-4', likeStatus?.liked && 'fill-current')} />
-            <span>{displayPost.likesCount}</span>
-          </button>
+          {/* Embedded original (quote repost) */}
+          {embeddedOriginal && (
+            <div className={cn(
+              'rounded-xl overflow-hidden border mb-3',
+              embeddedOriginal.redditPostId
+                ? 'border-orange-500/30 bg-orange-500/5'
+                : 'border-border bg-muted/20',
+            )}>
+              <div className={cn('h-0.5 w-full', embeddedOriginal.redditPostId ? 'bg-gradient-to-r from-orange-500 to-orange-400' : 'bg-gradient-to-r from-primary/50 to-primary/10')} />
+              <div className="px-3 py-2.5 space-y-1">
+                <div className="flex items-center gap-1.5">
+                  {embeddedOriginal.redditPostId && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-500/15 text-orange-500 uppercase tracking-wide">Reddit</span>
+                  )}
+                  {embeddedOriginal.user && (
+                    <Link href={`/${embeddedOriginal.user.username}`} className="text-xs font-semibold hover:underline">
+                      @{embeddedOriginal.user.username}
+                    </Link>
+                  )}
+                  {embeddedOriginal.topic && (
+                    <span className="text-xs text-muted-foreground">· {embeddedOriginal.topic.name}</span>
+                  )}
+                </div>
+                {embeddedOriginal.title && (
+                  <Link href={`/post/${embeddedOriginal.id}`} className="block font-semibold text-sm hover:text-primary transition-colors line-clamp-1">
+                    {embeddedOriginal.title}
+                  </Link>
+                )}
+                {embeddedOriginal.content && (
+                  <p className="text-sm text-foreground/70 line-clamp-2 whitespace-pre-line">{embeddedOriginal.content}</p>
+                )}
+                {embeddedOriginal.imageUrls && embeddedOriginal.imageUrls.length > 0 && (
+                  <div className={`grid gap-1 mt-1.5 rounded-lg overflow-hidden ${embeddedOriginal.imageUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                    {embeddedOriginal.imageUrls.slice(0, 4).map((url, i) => (
+                      <a key={i} href={url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+                        <img src={url} alt="" className="w-full h-24 object-cover hover:opacity-90 transition-opacity" />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
-          {/* Comment */}
-          <Link
-            href={`/post/${displayPost.id}`}
-            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>{displayPost.commentsCount}</span>
-          </Link>
+          {/* Hashtags */}
+          {displayPost.hashtags && displayPost.hashtags.length > 0 && (
+            <div className="flex flex-wrap gap-1 mb-3">
+              {displayPost.hashtags.map((tag) => (
+                <Link
+                  key={tag.id}
+                  href={`/hashtag/${tag.name}`}
+                  className="text-xs text-primary hover:underline"
+                >
+                  #{tag.name}
+                </Link>
+              ))}
+            </div>
+          )}
 
-          {/* Repost */}
-          {!post.repostOfId && (
+          {/* Actions */}
+          <div className="flex items-center gap-4 pt-2 border-t">
+            {/* Like */}
             <button
-              onClick={() => isAuthenticated && repostMutation.mutate()}
+              onClick={() => isAuthenticated && likeMutation.mutate()}
               className={cn(
                 'flex items-center gap-1.5 text-sm transition-colors',
-                repostStatus?.reposted ? 'text-green-500' : 'text-muted-foreground hover:text-green-500',
+                likeStatus?.liked ? 'text-red-500' : 'text-muted-foreground hover:text-red-500',
                 !isAuthenticated && 'cursor-default',
               )}
             >
-              <Repeat2 className="w-4 h-4" />
-              <span>{displayPost.repostsCount ?? 0}</span>
+              <Heart className={cn('w-4 h-4', likeStatus?.liked && 'fill-current')} />
+              <span>{displayPost.likesCount}</span>
             </button>
-          )}
 
-          {/* Views */}
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground ml-auto">
-            <Eye className="w-3.5 h-3.5" />
-            {displayPost.viewsCount ?? 0}
-          </span>
+            {/* Comment */}
+            <Link
+              href={`/post/${displayPost.id}`}
+              className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>{displayPost.commentsCount}</span>
+            </Link>
+
+            {/* Repost */}
+            {!post.repostOfId && (
+              <div className="relative" ref={repostMenuRef}>
+                <button
+                  onClick={() => isAuthenticated && setRepostMenuOpen((v) => !v)}
+                  className={cn(
+                    'flex items-center gap-1.5 text-sm transition-colors',
+                    repostStatus?.reposted ? 'text-green-500' : 'text-muted-foreground hover:text-green-500',
+                    !isAuthenticated && 'cursor-default',
+                  )}
+                >
+                  <Repeat2 className="w-4 h-4" />
+                  <span>{displayPost.repostsCount ?? 0}</span>
+                </button>
+                {repostMenuOpen && isAuthenticated && (
+                  <div className="absolute bottom-8 left-0 z-50 w-44 rounded-xl border bg-card shadow-lg overflow-hidden text-sm">
+                    <button
+                      onClick={() => {
+                        setRepostMenuOpen(false);
+                        repostMutation.mutate();
+                      }}
+                      className="flex items-center gap-2 w-full px-4 py-2.5 hover:bg-muted transition-colors text-foreground"
+                    >
+                      <Repeat2 className="w-4 h-4 text-green-500" />
+                      {repostStatus?.reposted ? 'Geri Al' : 'Yeniden Paylaş'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setRepostMenuOpen(false);
+                        setQuoteRepostOpen(true);
+                      }}
+                      className="flex items-center gap-2 w-full px-4 py-2.5 hover:bg-muted transition-colors text-foreground"
+                    >
+                      <Quote className="w-4 h-4 text-primary" />
+                      Alıntı Yap
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Views */}
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground ml-auto">
+              <Eye className="w-3.5 h-3.5" />
+              {displayPost.viewsCount ?? 0}
+            </span>
+          </div>
         </div>
-      </div>
-    </article>
+      </article>
+
+      {/* DM Popup */}
+      {dmOpen && displayPost.user && (
+        <DMPopup recipient={displayPost.user} onClose={() => setDmOpen(false)} />
+      )}
+
+      {/* Quote Repost Modal */}
+      {quoteRepostOpen && (
+        <QuoteRepostModal post={displayPost} onClose={() => setQuoteRepostOpen(false)} />
+      )}
+
+      {/* Report dialog */}
+      {reportDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-card border rounded-2xl p-5 w-full max-w-sm shadow-xl mx-4">
+            {reportSent ? (
+              <div className="text-center py-4">
+                <div className="text-2xl mb-2">✓</div>
+                <p className="font-semibold">Rapor gönderildi</p>
+                <p className="text-sm text-muted-foreground mt-1">Teşekkürler, inceleyeceğiz.</p>
+              </div>
+            ) : (
+              <>
+                <h3 className="font-semibold mb-1">Postu Raporla</h3>
+                <p className="text-sm text-muted-foreground mb-4">Neden rahatsız edici buluyorsun?</p>
+                <div className="space-y-2 mb-4">
+                  {['Spam', 'Taciz veya zorbalık', 'Yanlış bilgi', 'Uygunsuz içerik', 'Diğer'].map((r) => (
+                    <button
+                      key={r}
+                      onClick={() => setReportReason(r)}
+                      className={cn(
+                        'w-full text-left px-3 py-2 rounded-lg border text-sm transition-colors',
+                        reportReason === r ? 'border-primary bg-primary/10' : 'hover:bg-muted',
+                      )}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => { setReportDialogOpen(false); setReportReason(''); }}
+                    className="flex-1 py-2 rounded-lg border text-sm hover:bg-muted transition-colors"
+                  >
+                    İptal
+                  </button>
+                  <button
+                    onClick={() => reportMutation.mutate()}
+                    disabled={!reportReason || reportMutation.isPending}
+                    className="flex-1 py-2 rounded-lg bg-red-500 text-white text-sm font-medium disabled:opacity-50 hover:bg-red-600 transition-colors"
+                  >
+                    Raporla
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

@@ -14,7 +14,6 @@ import { CreatePostDto } from './dto/create-post.dto';
 export class PostsService {
   constructor(
     @InjectRepository(Post) private readonly postRepo: Repository<Post>,
-    @InjectRepository(Hashtag) private readonly hashtagRepo: Repository<Hashtag>,
     @InjectRepository(Topic) private readonly topicRepo: Repository<Topic>,
     @InjectRepository(Like) private readonly likeRepo: Repository<Like>,
     @InjectRepository(Comment) private readonly commentRepo: Repository<Comment>,
@@ -41,10 +40,15 @@ export class PostsService {
     }
 
     return this.dataSource.transaction(async (manager) => {
+      // Auto-extract hashtags from Reddit title when none provided
+      const effectiveHashtags = dto.hashtags?.length
+        ? dto.hashtags
+        : (dto.redditPostId && dto.title ? this.extractRedditHashtags(dto.title) : []);
+
       // Resolve or create hashtags
       const hashtags: Hashtag[] = [];
-      if (dto.hashtags?.length) {
-        for (const tag of dto.hashtags) {
+      if (effectiveHashtags.length) {
+        for (const tag of effectiveHashtags) {
           const normalized = tag.toLowerCase().replace(/[^a-z0-9]/g, '');
           let hashtag = await manager.findOne(Hashtag, { where: { name: normalized } });
           if (!hashtag) {
@@ -63,6 +67,7 @@ export class PostsService {
         content: dto.content,
         audioUrl: dto.audioUrl,
         audioDuration: dto.audioDuration,
+        imageUrls: dto.imageUrls ?? null,
         type: dto.type,
         hashtags,
         redditPostId: dto.redditPostId ?? null,
@@ -71,7 +76,7 @@ export class PostsService {
       const saved = await manager.save(post);
 
       // Update topic post count
-      await manager.increment(Topic, { id: dto.topicId }, 'postsCount', 1);
+      if (dto.topicId) await manager.increment(Topic, { id: dto.topicId }, 'postsCount', 1);
 
       return saved;
     });
@@ -162,8 +167,38 @@ export class PostsService {
     });
     const saved = await this.postRepo.save(post);
     await this.postRepo.increment({ id: originalPostId }, 'repostsCount', 1);
-    await this.topicRepo.increment({ id: original.topicId }, 'postsCount', 1);
+    if (original.topicId) await this.topicRepo.increment({ id: original.topicId }, 'postsCount', 1);
     return saved;
+  }
+
+
+  async quoteRepost(originalPostId: string, userId: string, content: string, topicId?: string, imageUrls?: string[]) {
+    const original = await this.findById(originalPostId);
+    if (original.repostOfId) throw new ConflictException('Cannot quote-repost a repost');
+
+    const resolvedTopicId = topicId ?? original.topicId;
+    const post = this.postRepo.create({
+      userId,
+      topicId: resolvedTopicId,
+      content,
+      type: original.type,
+      imageUrls: imageUrls?.length ? imageUrls : null,
+      repostOfId: originalPostId,
+      isPublished: true,
+    });
+    const saved = await this.postRepo.save(post);
+    await this.postRepo.increment({ id: originalPostId }, 'repostsCount', 1);
+    if (resolvedTopicId) await this.topicRepo.increment({ id: resolvedTopicId }, 'postsCount', 1);
+    return saved;
+  }
+
+  private extractRedditHashtags(title: string): string[] {
+    const stop = new Set(['the','a','an','and','or','but','for','of','in','on','at','to','is','are','was','were','with','this','that','from','not','will','its','how','why','when','what','who','new','after','over','than','more','out','get','has','have','been','into','about','says','just','would','could','should','their','there','they','been','some','than']);
+    return [...new Set(
+      title.split(/[\s\-_,.:;!?()\[\]{}'"]+/)
+        .map(w => w.toLowerCase().replace(/[^a-z0-9]/g, ''))
+        .filter(w => w.length > 3 && !stop.has(w)),
+    )].slice(0, 5);
   }
 
   async undoRepost(originalPostId: string, userId: string) {

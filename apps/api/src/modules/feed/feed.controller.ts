@@ -10,6 +10,7 @@ import { User } from '../users/entities/user.entity';
 export class FeedController {
   constructor(private readonly feedService: FeedService) {}
 
+  @Public()
   @Get('home')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get personalized home feed' })
@@ -18,7 +19,7 @@ export class FeedController {
     @Query('limit') limit = 20,
     @Query('offset') offset = 0,
   ) {
-    return this.feedService.getHomeFeed(user.id, +limit, +offset);
+    return this.feedService.getHomeFeed(user?.id ?? null, +limit, +offset);
   }
 
   @Public()

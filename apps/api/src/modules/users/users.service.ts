@@ -67,6 +67,28 @@ export class UsersService {
     return this.findById(userId);
   }
 
+  async getFollowers(username: string) {
+    const user = await this.repo.findOne({ where: { username } });
+    if (!user) throw new NotFoundException('User not found');
+    return this.repo
+      .createQueryBuilder('u')
+      .innerJoin('u.following', 'following', 'following.id = :userId', { userId: user.id })
+      .select(['u.id', 'u.username', 'u.avatarUrl', 'u.bio', 'u.isVerified', 'u.followersCount'])
+      .getMany();
+  }
+
+  async getFollowing(username: string) {
+    const user = await this.repo.findOne({
+      where: { username },
+      relations: ['following'],
+    });
+    if (!user) throw new NotFoundException('User not found');
+    return (user.following ?? []).map((u) => ({
+      id: u.id, username: u.username, avatarUrl: u.avatarUrl,
+      bio: u.bio, isVerified: u.isVerified, followersCount: u.followersCount,
+    }));
+  }
+
   async isFollowing(followerId: string, targetId: string): Promise<boolean> {
     const count = await this.repo
       .createQueryBuilder('user')

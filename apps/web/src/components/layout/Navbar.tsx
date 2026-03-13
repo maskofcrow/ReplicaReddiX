@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Home, Compass, Bell, LogOut, Mic } from 'lucide-react';
+import { Home, Compass, Bell, LogOut, Mic, MessageSquare } from 'lucide-react';
 import { useAuthStore } from '../../store/slices/auth.store';
 import { cn } from '../../lib/utils/cn';
 
 const navItems = [
   { href: '/feed', label: 'Feed', icon: Home },
   { href: '/topics', label: 'Topics', icon: Compass },
-  { href: '/notifications', label: 'Notifications', icon: Bell },
+  { href: '/messages', label: 'Mesajlar', icon: MessageSquare },
+  { href: '/notifications', label: 'Bildirimler', icon: Bell },
 ];
 
 export function Navbar() {

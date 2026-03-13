@@ -40,6 +40,9 @@ export class Post {
   @Column({ name: 'audio_duration', nullable: true, type: 'int' })
   audioDuration: number; // seconds
 
+  @Column({ name: 'image_urls', type: 'json', nullable: true })
+  imageUrls: string[];
+
   @Column({ type: 'enum', enum: PostType, default: PostType.TEXT })
   type: PostType;
 

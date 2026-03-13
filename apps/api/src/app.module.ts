@@ -16,6 +16,7 @@ import { FeedModule } from './modules/feed/feed.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { MediaModule } from './modules/media/media.module';
 import { RedditModule } from './modules/reddit/reddit.module';
+import { MessagesModule } from './modules/messages/messages.module';
 import { databaseConfig } from './config/database.config';
 
 @Module({
@@ -52,6 +53,7 @@ import { databaseConfig } from './config/database.config';
     NotificationsModule,
     MediaModule,
     RedditModule,
+    MessagesModule,
   ],
 })
 export class AppModule {}

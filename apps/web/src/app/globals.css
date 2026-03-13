@@ -32,3 +32,15 @@
   * { @apply border-border; }
   body { @apply bg-background text-foreground; }
 }
+
+@keyframes progress-indeterminate {
+  0%   { transform: translateX(-100%) scaleX(0.3); }
+  30%  { transform: translateX(-20%) scaleX(0.6); }
+  60%  { transform: translateX(30%) scaleX(0.8); }
+  100% { transform: translateX(110%) scaleX(0.3); }
+}
+
+.progress-bar-indeterminate {
+  transform-origin: left center;
+  animation: progress-indeterminate 1.4s ease-in-out infinite;
+}

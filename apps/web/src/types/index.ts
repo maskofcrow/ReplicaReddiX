@@ -8,6 +8,7 @@ export interface User {
   avatarUrl?: string;
   followersCount: number;
   followingCount: number;
+  postsCount?: number;
   isVerified: boolean;
   createdAt: string;
 }
@@ -44,6 +45,7 @@ export interface Post {
   content?: string;
   audioUrl?: string;
   audioDuration?: number;
+  imageUrls?: string[];
   type: PostType;
   likesCount: number;
   commentsCount: number;
@@ -78,6 +80,27 @@ export interface Notification {
   entityType?: string;
   seen: boolean;
   actor: User;
+  createdAt: string;
+}
+
+export interface Conversation {
+  id: string;
+  participant1Id: string;
+  participant2Id: string;
+  participant1: User;
+  participant2: User;
+  lastMessage?: string;
+  lastMessageAt?: string;
+  createdAt: string;
+}
+
+export interface Message {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  content: string;
+  sender: User;
+  seenAt?: string;
   createdAt: string;
 }
 

@@ -5,9 +5,10 @@ import { ApiProperty } from '@nestjs/swagger';
 import { PostType } from '../entities/post.entity';
 
 export class CreatePostDto {
-  @ApiProperty()
+  @ApiProperty({ required: false })
+  @IsOptional()
   @IsUUID()
-  topicId: string;
+  topicId?: string;
 
   @ApiProperty({ required: false })
   @IsOptional()
@@ -39,6 +40,12 @@ export class CreatePostDto {
   @IsArray()
   @IsString({ each: true })
   hashtags?: string[];
+
+  @ApiProperty({ required: false, type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  imageUrls?: string[];
 
   @ApiProperty({ required: false, description: 'Reddit post ID for deduplication' })
   @IsOptional()

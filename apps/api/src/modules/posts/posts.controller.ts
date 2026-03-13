@@ -7,12 +7,16 @@ import { CreatePostDto } from './dto/create-post.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { User } from '../users/entities/user.entity';
+import { ReportsService } from '../reports/reports.service';
 
 @ApiTags('Posts')
 @ApiBearerAuth()
 @Controller('posts')
 export class PostsController {
-  constructor(private readonly postsService: PostsService) {}
+  constructor(
+    private readonly postsService: PostsService,
+    private readonly reportsService: ReportsService,
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Create a new post' })
@@ -84,6 +88,16 @@ export class PostsController {
     return this.postsService.findLikedByUser(userId, +limit, +offset);
   }
 
+  @Post(':id/quote-repost')
+  @ApiOperation({ summary: 'Quote-repost a post with text' })
+  quoteRepost(
+    @Param('id') id: string,
+    @CurrentUser() user: User,
+    @Body() body: { content: string; topicId?: string; imageUrls?: string[] },
+  ) {
+    return this.postsService.quoteRepost(id, user.id, body.content, body.topicId, body.imageUrls);
+  }
+
   @Post(':id/repost')
   @ApiOperation({ summary: 'Repost a post' })
   repost(@Param('id') id: string, @CurrentUser() user: User) {
@@ -109,5 +123,16 @@ export class PostsController {
   @ApiOperation({ summary: 'Record a post view' })
   async view(@Param('id') id: string) {
     await this.postsService.incrementViews(id);
+  }
+
+  @Post(':id/report')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Report a post' })
+  report(
+    @Param('id') id: string,
+    @CurrentUser() user: User,
+    @Body() body: { reason?: string },
+  ) {
+    return this.reportsService.reportPost(id, user.id, body.reason);
   }
 }

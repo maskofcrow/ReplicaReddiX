@@ -205,7 +205,7 @@ export default function PostPage() {
         {displayPost.title && <h1 className="text-xl font-bold mb-3">{displayPost.title}</h1>}
         {displayPost.content && (
           <p className="text-sm text-foreground/80 leading-relaxed whitespace-pre-line mb-4">
-            {displayPost.content.replace(/\n*🔗 Reddit kaynak:.*$/s, '').trim()}
+            {displayPost.content.replace(/\n*🔗 Reddit kaynak:[\s\S]*$/, '').trim()}
           </p>
         )}
 

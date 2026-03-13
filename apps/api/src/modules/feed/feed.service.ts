@@ -18,18 +18,22 @@ export class FeedService {
    * Home feed: posts from followed topics + followed users + trending
    * Paginated cursor-based for performance.
    */
-  async getHomeFeed(userId: string, limit = 20, offset = 0) {
-    const cacheKey = `feed:home:${userId}:${offset}`;
+  async getHomeFeed(userId: string | null, limit = 20, offset = 0) {
+    const cacheKey = `feed:home:${userId ?? 'guest'}:${offset}`;
     const cached = await this.cache.get(cacheKey);
     if (cached) return cached;
 
-    const user = await this.userRepo.findOne({
-      where: { id: userId },
-      relations: ['followedTopics', 'following'],
-    });
+    let followedTopicIds: string[] = [];
+    let followedUserIds: string[] = [];
 
-    const followedTopicIds = user.followedTopics?.map((t) => t.id) ?? [];
-    const followedUserIds = user.following?.map((u) => u.id) ?? [];
+    if (userId) {
+      const user = await this.userRepo.findOne({
+        where: { id: userId },
+        relations: ['followedTopics', 'following'],
+      });
+      followedTopicIds = user?.followedTopics?.map((t) => t.id) ?? [];
+      followedUserIds = user?.following?.map((u) => u.id) ?? [];
+    }
 
     if (!followedTopicIds.length && !followedUserIds.length) {
       // Cold-start: return all recent posts (not just last 48h)

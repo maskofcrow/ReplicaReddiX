@@ -20,6 +20,20 @@ export class UsersController {
     return this.usersService.getProfile(username);
   }
 
+  @Public()
+  @Get(':username/followers')
+  @ApiOperation({ summary: 'Get followers list' })
+  followers(@Param('username') username: string) {
+    return this.usersService.getFollowers(username);
+  }
+
+  @Public()
+  @Get(':username/following')
+  @ApiOperation({ summary: 'Get following list' })
+  following(@Param('username') username: string) {
+    return this.usersService.getFollowing(username);
+  }
+
   @Get(':username/follow-status')
   @ApiOperation({ summary: 'Check if current user follows this user' })
   followStatus(@CurrentUser() user: User, @Param('username') username: string) {
