@@ -97,7 +97,7 @@ export function QuoteRepostModal({ post, onClose }: QuoteRepostModalProps) {
     };
     toast.showPosting('Paylaşılıyor...');
     onClose(); // close immediately
-    quoteRepostMutation.mutate(captured);
+    setTimeout(() => quoteRepostMutation.mutate(captured), 0);
   };
 
   const canSubmit = content.trim().length > 0 && !quoteRepostMutation.isPending && !uploadingImages;

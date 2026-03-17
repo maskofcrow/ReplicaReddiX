@@ -52,7 +52,7 @@ export const topicsApi = {
   getBySlug: (slug: string) =>
     apiClient.get<Topic>(`${v1}/topics/${slug}`).then((r) => r.data),
 
-  create: (data: { name: string; description?: string }) =>
+  create: (data: { name: string; description?: string; category?: string; subreddit?: string }) =>
     apiClient.post<Topic>(`${v1}/topics`, data).then((r) => r.data),
 
   follow: (topicId: string) =>

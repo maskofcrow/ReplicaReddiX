@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState, useRef, useEffect } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { Heart, MessageCircle, Mic, Repeat2, Eye, MoreHorizontal, Trash2, Flag, Mail, Quote } from 'lucide-react';
@@ -18,6 +19,7 @@ interface PostCardProps {
 }
 
 export function PostCard({ post }: PostCardProps) {
+  const router = useRouter();
   const { isAuthenticated, user: currentUser } = useAuthStore();
   const queryClient = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -61,10 +63,13 @@ export function PostCard({ post }: PostCardProps) {
     staleTime: 30_000,
   });
 
+  // Simple repost = repostOfId with no own content (just a pass-through)
+  const isSimpleRepost = !!post.repostOfId && !post.content;
+
   const { data: repostStatus } = useQuery({
     queryKey: ['repost-status', post.id],
     queryFn: () => postsApi.repostStatus(post.id),
-    enabled: isAuthenticated && !post.repostOfId,
+    enabled: isAuthenticated && !isSimpleRepost,
     staleTime: 30_000,
   });
 
@@ -106,14 +111,21 @@ export function PostCard({ post }: PostCardProps) {
 
   // Quote repost = repostOfId + own content; simple repost = repostOfId, no content
   const isQuoteRepost = !!post.repostOfId && !!post.content;
-  const isSimpleRepost = !!post.repostOfId && !post.content;
   const displayPost = isSimpleRepost ? (post.repostOf ?? post) : post;
   const embeddedOriginal = isQuoteRepost ? post.repostOf : null;
   const isOwn = currentUser?.id === post.userId;
 
+  const handleCardClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('a, button, [role="button"]')) return;
+    router.push(`/post/${displayPost.id}`);
+  };
+
   return (
     <>
-      <article className="rounded-xl border bg-card hover:shadow-sm transition-shadow overflow-hidden">
+      <article
+        className="rounded-xl border bg-card hover:shadow-sm transition-shadow overflow-hidden cursor-pointer"
+        onClick={handleCardClick}
+      >
         {/* Simple repost banner */}
         {isSimpleRepost && post.user && (
           <div className="flex items-center gap-1.5 px-4 pt-3 pb-0 text-xs text-muted-foreground">
@@ -141,10 +153,14 @@ export function PostCard({ post }: PostCardProps) {
                 @{displayPost.user?.username}
               </Link>
               <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                <Link href={`/topics/${displayPost.topic?.slug}`} className="hover:underline">
-                  {displayPost.topic?.name}
-                </Link>
-                <span>·</span>
+                {displayPost.topic && (
+                  <>
+                    <Link href={`/topics/${displayPost.topic.slug}`} className="hover:underline">
+                      {displayPost.topic.name}
+                    </Link>
+                    <span>·</span>
+                  </>
+                )}
                 <span>{formatDistanceToNow(new Date(displayPost.createdAt), { addSuffix: true })}</span>
               </div>
             </div>
@@ -246,12 +262,16 @@ export function PostCard({ post }: PostCardProps) {
 
           {/* Embedded original (quote repost) */}
           {embeddedOriginal && (
-            <div className={cn(
-              'rounded-xl overflow-hidden border mb-3',
-              embeddedOriginal.redditPostId
-                ? 'border-orange-500/30 bg-orange-500/5'
-                : 'border-border bg-muted/20',
-            )}>
+            <Link
+              href={`/post/${embeddedOriginal.id}`}
+              className={cn(
+                'block rounded-xl overflow-hidden border mb-3 hover:opacity-90 transition-opacity',
+                embeddedOriginal.redditPostId
+                  ? 'border-orange-500/30 bg-orange-500/5'
+                  : 'border-border bg-muted/20',
+              )}
+              onClick={(e) => e.stopPropagation()}
+            >
               <div className={cn('h-0.5 w-full', embeddedOriginal.redditPostId ? 'bg-gradient-to-r from-orange-500 to-orange-400' : 'bg-gradient-to-r from-primary/50 to-primary/10')} />
               <div className="px-3 py-2.5 space-y-1">
                 <div className="flex items-center gap-1.5">
@@ -284,8 +304,28 @@ export function PostCard({ post }: PostCardProps) {
                     ))}
                   </div>
                 )}
+                {/* Nested embed: if embeddedOriginal is itself a quote repost */}
+                {embeddedOriginal.repostOf && (
+                  <div className={`mt-2 rounded-lg overflow-hidden border text-xs ${embeddedOriginal.repostOf.redditPostId ? 'border-orange-400/30 bg-orange-500/5' : 'border-border bg-muted/30'}`}>
+                    <div className={`h-0.5 w-full ${embeddedOriginal.repostOf.redditPostId ? 'bg-gradient-to-r from-orange-500 to-orange-300' : 'bg-gradient-to-r from-primary/40 to-transparent'}`} />
+                    <div className="px-2.5 py-2 space-y-0.5">
+                      <div className="flex items-center gap-1">
+                        {embeddedOriginal.repostOf.redditPostId && (
+                          <span className="text-[9px] font-bold px-1 py-0.5 rounded-full bg-orange-500/15 text-orange-500 uppercase tracking-wide">Reddit</span>
+                        )}
+                        {embeddedOriginal.repostOf.user && (
+                          <span className="font-semibold text-muted-foreground">@{embeddedOriginal.repostOf.user.username}</span>
+                        )}
+                      </div>
+                      {embeddedOriginal.repostOf.title && <p className="font-semibold line-clamp-1">{embeddedOriginal.repostOf.title}</p>}
+                      {embeddedOriginal.repostOf.content && (
+                        <p className="text-foreground/60 line-clamp-2 whitespace-pre-line">{embeddedOriginal.repostOf.content.replace(/\n*🔗 Reddit kaynak:[\s\S]*$/, '').trim()}</p>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
+            </Link>
           )}
 
           {/* Hashtags */}
@@ -327,8 +367,8 @@ export function PostCard({ post }: PostCardProps) {
               <span>{displayPost.commentsCount}</span>
             </Link>
 
-            {/* Repost */}
-            {!post.repostOfId && (
+            {/* Repost — hide only for simple reposts (quote reposts are independent posts, can be reposted) */}
+            {!isSimpleRepost && (
               <div className="relative" ref={repostMenuRef}>
                 <button
                   onClick={() => isAuthenticated && setRepostMenuOpen((v) => !v)}

@@ -1,7 +1,9 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { DataSource } from 'typeorm';
 import { AppModule } from './app.module';
+import { seedTopics } from './database/seeds/topics.seed';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -39,6 +41,10 @@ async function bootstrap() {
     .build();
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, document);
+
+  // Auto-seed default topics on first run
+  const dataSource = app.get(DataSource);
+  await seedTopics(dataSource);
 
   await app.listen(process.env.PORT ?? 3001);
   console.log(`🚀 API running on http://localhost:${process.env.PORT ?? 3001}/api`);

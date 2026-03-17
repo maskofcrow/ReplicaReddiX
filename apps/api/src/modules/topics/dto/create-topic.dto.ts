@@ -13,4 +13,16 @@ export class CreateTopicDto {
   @IsString()
   @MaxLength(500)
   description?: string;
+
+  @ApiProperty({ example: 'Teknoloji', required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  category?: string;
+
+  @ApiProperty({ example: 'programming', required: false, description: 'Reddit subreddit name (without r/)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  subreddit?: string;
 }

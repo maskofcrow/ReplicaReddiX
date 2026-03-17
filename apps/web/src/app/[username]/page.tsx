@@ -481,7 +481,7 @@ function RepostItem({ post }: { post: Post }) {
   const isReddit = !!original.redditPostId;
 
   return (
-    <div className="px-4 py-3 hover:bg-muted/30 transition-colors">
+    <Link href={`/post/${post.id}`} className="block px-4 py-3 hover:bg-muted/30 transition-colors">
       {/* Label row */}
       <div className="flex items-center gap-1.5 text-xs mb-2">
         <Repeat2 className="w-3 h-3 text-green-500" />
@@ -560,7 +560,7 @@ function RepostItem({ post }: { post: Post }) {
           )}
         </div>
       </div>
-    </div>
+    </Link>
   );
 }
 

@@ -143,8 +143,12 @@ export default function PostPage() {
     );
   }
 
-  const redditUrl = post.content?.match(/🔗 Reddit kaynak: (https?:\/\/[^\n]+)/)?.[1]?.trim();
-  const displayPost = post.repostOf ?? post;
+  // Simple repost: show original; Quote repost: show the quote post itself + embedded original
+  const isQuoteRepost = !!post.repostOfId && !!post.content;
+  const isSimpleRepost = !!post.repostOfId && !post.content;
+  const displayPost = isSimpleRepost ? (post.repostOf ?? post) : post;
+  const embeddedOriginal = isQuoteRepost ? post.repostOf : null;
+  const redditUrl = displayPost.content?.match(/🔗 Reddit kaynak: (https?:\/\/[^\n]+)/)?.[1]?.trim();
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-6">
@@ -158,8 +162,8 @@ export default function PostPage() {
 
       {/* Post */}
       <article className="rounded-xl border bg-card p-5 mb-6">
-        {/* Repost banner */}
-        {post.repostOfId && post.user && (
+        {/* Repost banner — only for simple reposts */}
+        {isSimpleRepost && post.user && (
           <div className="flex items-center gap-1.5 mb-3 text-xs text-muted-foreground">
             <Repeat2 className="w-3.5 h-3.5" />
             <Link href={`/${post.user.username}`} className="hover:underline font-medium">
@@ -181,8 +185,9 @@ export default function PostPage() {
               @{displayPost.user?.username}
             </Link>
             <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-              <Link href={`/topics/${displayPost.topic?.slug}`} className="hover:underline">{displayPost.topic?.name}</Link>
-              <span>·</span>
+              {displayPost.topic && (
+                <><Link href={`/topics/${displayPost.topic.slug}`} className="hover:underline">{displayPost.topic.name}</Link><span>·</span></>
+              )}
               <span>{formatDistanceToNow(new Date(displayPost.createdAt), { addSuffix: true })}</span>
               {displayPost.redditPostId && (
                 <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-orange-500/10 text-orange-500 text-[10px] font-medium">
@@ -223,6 +228,62 @@ export default function PostPage() {
               </Link>
             ))}
           </div>
+        )}
+
+        {/* Embedded original for quote reposts */}
+        {embeddedOriginal && (
+          <Link
+            href={`/post/${embeddedOriginal.id}`}
+            className={`block rounded-xl overflow-hidden border mb-4 hover:opacity-90 transition-opacity ${
+              embeddedOriginal.redditPostId ? 'border-orange-500/30 bg-orange-500/5' : 'border-border bg-muted/20'
+            }`}
+          >
+            <div className={`h-0.5 w-full ${embeddedOriginal.redditPostId ? 'bg-gradient-to-r from-orange-500 to-orange-400' : 'bg-gradient-to-r from-primary/50 to-primary/10'}`} />
+            <div className="px-3 py-2.5 space-y-1">
+              <div className="flex items-center gap-1.5">
+                {embeddedOriginal.redditPostId && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-500/15 text-orange-500 uppercase tracking-wide">Reddit</span>
+                )}
+                {embeddedOriginal.user && (
+                  <span className="text-xs font-semibold text-muted-foreground">@{embeddedOriginal.user.username}</span>
+                )}
+                {embeddedOriginal.topic && (
+                  <span className="text-xs text-muted-foreground">· {embeddedOriginal.topic.name}</span>
+                )}
+              </div>
+              {embeddedOriginal.title && <p className="font-semibold text-sm line-clamp-1">{embeddedOriginal.title}</p>}
+              {embeddedOriginal.content && (
+                <p className="text-sm text-foreground/70 line-clamp-3 whitespace-pre-line">{embeddedOriginal.content.replace(/\n*🔗 Reddit kaynak:[\s\S]*$/, '').trim()}</p>
+              )}
+              {embeddedOriginal.imageUrls && embeddedOriginal.imageUrls.length > 0 && (
+                <div className={`grid gap-1 mt-1.5 rounded-lg overflow-hidden ${embeddedOriginal.imageUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                  {embeddedOriginal.imageUrls.slice(0, 4).map((url, i) => (
+                    <img key={i} src={url} alt="" className="w-full h-24 object-cover" />
+                  ))}
+                </div>
+              )}
+              {/* Nested embed: if embeddedOriginal is itself a quote repost */}
+              {embeddedOriginal.repostOf && (
+                <div className={`mt-2 rounded-lg overflow-hidden border text-xs ${embeddedOriginal.repostOf.redditPostId ? 'border-orange-400/30 bg-orange-500/5' : 'border-border bg-muted/30'}`}>
+                  <div className={`h-0.5 w-full ${embeddedOriginal.repostOf.redditPostId ? 'bg-gradient-to-r from-orange-500 to-orange-300' : 'bg-gradient-to-r from-primary/40 to-transparent'}`} />
+                  <div className="px-2.5 py-2 space-y-0.5">
+                    <div className="flex items-center gap-1">
+                      {embeddedOriginal.repostOf.redditPostId && (
+                        <span className="text-[9px] font-bold px-1 py-0.5 rounded-full bg-orange-500/15 text-orange-500 uppercase tracking-wide">Reddit</span>
+                      )}
+                      {embeddedOriginal.repostOf.user && (
+                        <span className="font-semibold text-muted-foreground">@{embeddedOriginal.repostOf.user.username}</span>
+                      )}
+                    </div>
+                    {embeddedOriginal.repostOf.title && <p className="font-semibold line-clamp-1">{embeddedOriginal.repostOf.title}</p>}
+                    {embeddedOriginal.repostOf.content && (
+                      <p className="text-foreground/60 line-clamp-2 whitespace-pre-line">{embeddedOriginal.repostOf.content.replace(/\n*🔗 Reddit kaynak:[\s\S]*$/, '').trim()}</p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </Link>
         )}
 
         {/* Actions */}

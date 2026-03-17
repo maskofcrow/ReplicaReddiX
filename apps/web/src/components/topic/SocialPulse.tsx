@@ -26,9 +26,10 @@ interface RedditPost {
 interface Props {
   topicName: string;
   topicId?: string;
+  subreddit?: string; // when set, fetch directly from r/subreddit instead of searching
 }
 
-export function SocialPulse({ topicName, topicId }: Props) {
+export function SocialPulse({ topicName, topicId, subreddit }: Props) {
   const { isAuthenticated } = useAuthStore();
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [quoteTarget, setQuoteTarget] = useState<Post | null>(null);
@@ -43,13 +44,13 @@ export function SocialPulse({ topicName, topicId }: Props) {
   const effectiveTopicId = topicId ?? resolvedTopics?.[0]?.id;
 
   const { data: posts, isLoading } = useQuery({
-    queryKey: ['reddit', topicName],
+    queryKey: ['reddit', subreddit ?? topicName],
     queryFn: () =>
-      apiClient
-        .get<RedditPost[]>('/v1/social/reddit/search', { params: { q: topicName, limit: 8 } })
-        .then((r) => r.data),
+      subreddit
+        ? apiClient.get<RedditPost[]>(`/v1/social/reddit/r/${subreddit}`, { params: { limit: 8 } }).then((r) => r.data)
+        : apiClient.get<RedditPost[]>('/v1/social/reddit/search', { params: { q: topicName, limit: 8 } }).then((r) => r.data),
     staleTime: 600_000,
-    enabled: !!topicName,
+    enabled: !!(subreddit || topicName),
   });
 
   const handleDiscuss = async (redditPost: RedditPost) => {

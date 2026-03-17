@@ -17,6 +17,8 @@ export interface Topic {
   id: string;
   name: string;
   slug: string;
+  category?: string;
+  subreddit?: string;
   description?: string;
   coverUrl?: string;
   followersCount: number;

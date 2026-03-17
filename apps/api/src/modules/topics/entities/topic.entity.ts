@@ -18,6 +18,13 @@ export class Topic {
   @Column({ length: 120 })
   slug: string;
 
+  @Column({ nullable: true, length: 100 })
+  category: string;
+
+  /** Reddit subreddit name (without r/) — used by SocialPulse for direct subreddit feed */
+  @Column({ nullable: true, length: 100 })
+  subreddit: string;
+
   @Column({ nullable: true, length: 500 })
   description: string;
 

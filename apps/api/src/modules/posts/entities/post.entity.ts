@@ -25,7 +25,7 @@ export class Post {
   @Column({ name: 'user_id' })
   userId: string;
 
-  @Column({ name: 'topic_id' })
+  @Column({ name: 'topic_id', nullable: true })
   topicId: string;
 
   @Column({ nullable: true, length: 200 })

@@ -115,7 +115,6 @@ export function CreatePostModal({ open, onClose, defaultTopicId, defaultTopicNam
   };
 
   const onSubmit = async () => {
-    if (!selectedTopic) return;
     const trimmed = content.trim();
     if (!trimmed && imagePreviews.length === 0 && !audioFile && !uploadedAudioUrl) return;
 
@@ -130,6 +129,9 @@ export function CreatePostModal({ open, onClose, defaultTopicId, defaultTopicNam
     // Close modal right away — user stays free to do anything
     toast.showPosting('Paylaşılıyor...');
     handleClose();
+
+    // Yield to the event loop so React renders the loading state before the API call
+    await new Promise((r) => setTimeout(r, 0));
 
     try {
       // Upload images in background
@@ -161,7 +163,7 @@ export function CreatePostModal({ open, onClose, defaultTopicId, defaultTopicNam
       const tags = Array.from(new Set([...inlineTags, ...explicitTags]));
 
       await createMutation.mutateAsync({
-        topicId: capturedTopic.id,
+        topicId: capturedTopic?.id,
         content: trimmed || undefined,
         audioUrl: finalAudioUrl ?? undefined,
         audioDuration: capturedDuration || undefined,
@@ -181,7 +183,7 @@ export function CreatePostModal({ open, onClose, defaultTopicId, defaultTopicNam
   const charCount = content.length;
   const isOverLimit = charCount > MAX_CHARS;
   const hasContent = content.trim() || imagePreviews.length > 0 || audioFile || uploadedAudioUrl;
-  const canSubmit = !!selectedTopic && !isSubmitting && !isOverLimit && !!hasContent;
+  const canSubmit = !isSubmitting && !isOverLimit && !!hasContent;
   const avatarInitial = user?.username?.[0]?.toUpperCase() ?? '?';
 
   return (
@@ -216,7 +218,7 @@ export function CreatePostModal({ open, onClose, defaultTopicId, defaultTopicNam
           {/* ── Topic selector (always visible, prominent) ── */}
           <div className="relative">
             <p className="text-xs font-medium text-muted-foreground mb-1">
-              Konu <span className="text-red-400">*</span>
+              Konu <span className="text-muted-foreground/60">(isteğe bağlı)</span>
             </p>
             {selectedTopic ? (
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-primary/10 border border-primary/20">
@@ -245,7 +247,7 @@ export function CreatePostModal({ open, onClose, defaultTopicId, defaultTopicNam
                       autoFocus
                     />
                   ) : (
-                    <span className="text-sm text-muted-foreground">Konu seç (zorunlu)</span>
+                    <span className="text-sm text-muted-foreground">Konu seç...</span>
                   )}
                 </div>
 

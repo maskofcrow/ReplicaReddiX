@@ -160,7 +160,7 @@ export default function TopicPage() {
 
         {/* Sidebar */}
         <aside className="hidden lg:flex flex-col gap-4">
-          <SocialPulse topicName={topic.name} topicId={topic.id} />
+          <SocialPulse topicName={topic.name} topicId={topic.id} subreddit={topic.subreddit} />
         </aside>
       </div>
     </div>

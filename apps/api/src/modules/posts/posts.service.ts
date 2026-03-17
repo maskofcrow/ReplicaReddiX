@@ -62,7 +62,7 @@ export class PostsService {
 
       const post = manager.create(Post, {
         userId,
-        topicId: dto.topicId,
+        topicId: dto.topicId ?? null,
         title: dto.title,
         content: dto.content,
         audioUrl: dto.audioUrl,
@@ -85,7 +85,11 @@ export class PostsService {
   async findById(id: string) {
     const post = await this.postRepo.findOne({
       where: { id, isPublished: true },
-      relations: ['user', 'topic', 'hashtags'],
+      relations: [
+        'user', 'topic', 'hashtags',
+        'repostOf', 'repostOf.user', 'repostOf.topic', 'repostOf.hashtags',
+        'repostOf.repostOf', 'repostOf.repostOf.user', 'repostOf.repostOf.topic',
+      ],
     });
     if (!post) throw new NotFoundException('Post not found');
     return post;
@@ -174,7 +178,6 @@ export class PostsService {
 
   async quoteRepost(originalPostId: string, userId: string, content: string, topicId?: string, imageUrls?: string[]) {
     const original = await this.findById(originalPostId);
-    if (original.repostOfId) throw new ConflictException('Cannot quote-repost a repost');
 
     const resolvedTopicId = topicId ?? original.topicId;
     const post = this.postRepo.create({
@@ -209,7 +212,7 @@ export class PostsService {
     await this.postRepo.remove(repost);
     await this.postRepo.decrement({ id: originalPostId }, 'repostsCount', 1);
     const original = await this.postRepo.findOne({ where: { id: originalPostId } });
-    if (original) await this.topicRepo.decrement({ id: original.topicId }, 'postsCount', 1);
+    if (original?.topicId) await this.topicRepo.decrement({ id: original.topicId }, 'postsCount', 1);
   }
 
   async incrementViews(id: string) {
