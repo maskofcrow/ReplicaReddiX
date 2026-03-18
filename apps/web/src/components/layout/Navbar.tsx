@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Home, Compass, Bell, LogOut, Mic, MessageSquare } from 'lucide-react';
+import { Home, Compass, Bell, LogOut, Radio, MessageSquare } from 'lucide-react';
 import { useAuthStore } from '../../store/slices/auth.store';
 import { cn } from '../../lib/utils/cn';
 
@@ -30,8 +30,8 @@ export function Navbar() {
       <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
         {/* Logo */}
         <Link href="/feed" className="flex items-center gap-2 font-bold text-lg">
-          <Mic className="w-5 h-5 text-primary" />
-          <span>Podcas</span>
+          <Radio className="w-5 h-5 text-primary" />
+          <span className="tracking-tight">ReplicaReddiX</span>
         </Link>
 
         {/* Nav links */}

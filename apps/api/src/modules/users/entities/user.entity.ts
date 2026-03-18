@@ -41,6 +41,12 @@ export class User {
   @Column({ name: 'is_verified', default: false })
   isVerified: boolean;
 
+  @Column({ name: 'is_premium', default: false })
+  isPremium: boolean;
+
+  @Column({ name: 'premium_until', type: 'timestamptz', nullable: true })
+  premiumUntil: Date;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

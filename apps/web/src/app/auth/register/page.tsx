@@ -33,7 +33,7 @@ export default function RegisterPage() {
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
         <h1 className="text-2xl font-bold mb-1">Create account</h1>
-        <p className="text-muted-foreground text-sm mb-6">Join the conversation on Podcas</p>
+        <p className="text-muted-foreground text-sm mb-6">Join the ReplicaReddiX community</p>
 
         <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-4">
           <div>

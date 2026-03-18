@@ -68,7 +68,7 @@ export function SocialPulse({ topicName, topicId, subreddit }: Props) {
         resolvedTopicId = created.id;
       }
 
-      // Get or create the Podcas source post for this Reddit post
+      // Get or create the ReplicaReddiX source post for this Reddit post
       let podcasPost: Post;
       try {
         podcasPost = await postsApi.getByRedditPostId(redditPost.id);
@@ -151,7 +151,7 @@ export function SocialPulse({ topicName, topicId, subreddit }: Props) {
                         onClick={() => handleDiscuss(post)}
                         disabled={isLoadingThis}
                         className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary hover:bg-primary hover:text-white transition-colors text-xs font-medium disabled:opacity-60"
-                        title="Bu konuyu Podcas'ta tartış"
+                        title="Bu konuyu ReplicaReddiX'ta tartış"
                       >
                         {isLoadingThis
                           ? <Loader2 className="w-3 h-3 animate-spin" />

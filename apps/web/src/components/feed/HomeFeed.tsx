@@ -2,11 +2,18 @@
 
 import { useCallback, useRef } from 'react';
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import { useHomeFeed, useTrendingFeed } from '../../hooks/use-feed';
 import { PostCard } from '../post/PostCard';
 import { CreatePostButton } from '../post/CreatePostButton';
+import { AdSenseUnit } from '../ads/AdSenseUnit';
+import { useAuthStore } from '../../store/slices/auth.store';
+
+const AD_EVERY = 8; // show an ad every N posts
 
 export function HomeFeed() {
+  const { user } = useAuthStore();
+  const isPremium = (user as any)?.isPremium ?? false;
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError } = useHomeFeed();
   const observerRef = useRef<IntersectionObserver | null>(null);
 
@@ -24,6 +31,7 @@ export function HomeFeed() {
 
   const posts = data?.pages.flat() ?? [];
 
+
   return (
     <div className="flex flex-col gap-4">
       <CreatePostButton />
@@ -39,7 +47,19 @@ export function HomeFeed() {
       ) : posts.length === 0 ? (
         <EmptyFeed />
       ) : (
-        posts.map((post) => <PostCard key={post.id} post={post} />)
+        posts.map((post, i) => (
+          <>
+            <PostCard key={post.id} post={post} />
+            {!isPremium && (i + 1) % AD_EVERY === 0 && (
+              <AdSenseUnit
+                key={`adsense-${i}`}
+                slot={process.env.NEXT_PUBLIC_ADSENSE_FEED_SLOT ?? ''}
+                format="auto"
+                className="rounded-xl overflow-hidden border"
+              />
+            )}
+          </>
+        ))
       )}
 
       <div ref={sentinelRef} className="h-4" />

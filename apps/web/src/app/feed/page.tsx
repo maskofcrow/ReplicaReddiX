@@ -1,30 +1,36 @@
+'use client';
+
 import { Suspense } from 'react';
 import { HomeFeed } from '../../components/feed/HomeFeed';
 import { TrendingTopics } from '../../components/topic/TrendingTopics';
 import { TrendingHashtags } from '../../components/feed/TrendingHashtags';
 import { SocialPulse } from '../../components/topic/SocialPulse';
+import { AdSenseUnit } from '../../components/ads/AdSenseUnit';
+import { useAuthStore } from '../../store/slices/auth.store';
 
 export default function FeedPage() {
+  const { user } = useAuthStore();
+  const isPremium = user?.isPremium ?? false;
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6 max-w-5xl mx-auto px-4 py-6">
-      {/* Main feed */}
       <main>
         <Suspense fallback={<FeedSkeleton />}>
           <HomeFeed />
         </Suspense>
       </main>
 
-      {/* Right sidebar */}
       <aside className="hidden lg:flex flex-col gap-6">
-        <Suspense fallback={null}>
-          <TrendingTopics />
-        </Suspense>
-        <Suspense fallback={null}>
-          <TrendingHashtags />
-        </Suspense>
-        <Suspense fallback={null}>
-          <SocialPulse topicName="technology" />
-        </Suspense>
+        <Suspense fallback={null}><TrendingTopics /></Suspense>
+        <Suspense fallback={null}><TrendingHashtags /></Suspense>
+        <Suspense fallback={null}><SocialPulse topicName="technology" /></Suspense>
+        {!isPremium && (
+          <AdSenseUnit
+            slot={process.env.NEXT_PUBLIC_ADSENSE_SIDEBAR_SLOT ?? ''}
+            format="rectangle"
+            className="rounded-xl overflow-hidden"
+          />
+        )}
       </aside>
     </div>
   );

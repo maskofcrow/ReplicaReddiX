@@ -10,6 +10,8 @@ export interface User {
   followingCount: number;
   postsCount?: number;
   isVerified: boolean;
+  isPremium: boolean;
+  premiumUntil?: string;
   createdAt: string;
 }
 

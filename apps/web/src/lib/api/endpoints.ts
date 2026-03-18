@@ -214,3 +214,22 @@ export const mediaApi = {
       headers: { 'Content-Type': file.type },
     }),
 };
+
+export interface AdData {
+  id: string;
+  title: string;
+  body?: string;
+  imageUrl?: string;
+  targetUrl: string;
+  callToAction: string;
+  advertiser: string;
+}
+
+export const adsApi = {
+  serve: (placement = "feed") =>
+    apiClient.get<AdData | null>(`${v1}/ads/serve`, { params: { placement } }).then((r) => r.data),
+  impression: (id: string) =>
+    apiClient.post(`${v1}/ads/${id}/impression`).then(() => {}),
+  click: (id: string) =>
+    apiClient.post<{ targetUrl: string }>(`${v1}/ads/${id}/click`).then((r) => r.data),
+};
